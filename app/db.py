@@ -59,6 +59,60 @@ CREATE TABLE IF NOT EXISTS event (
 );
 
 CREATE INDEX IF NOT EXISTS idx_event_batch ON event(batch_id);
+
+-- TL84 等另录灯箱下的比对结论（D65 直接复用 comparison 中 active+locked 笔）。
+CREATE TABLE IF NOT EXISTS tl84_comparison (
+    id         INTEGER PRIMARY KEY,
+    batch_id   INTEGER NOT NULL REFERENCES batch(id) ON DELETE CASCADE,
+    lamp       TEXT NOT NULL DEFAULT 'TL84',
+    lighter_id INTEGER NOT NULL REFERENCES sample(id) ON DELETE CASCADE,
+    darker_id  INTEGER NOT NULL REFERENCES sample(id) ON DELETE CASCADE,
+    note       TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tl84_batch ON tl84_comparison(batch_id);
+
+-- 换灯深浅颠倒取证盒：一盒对应一批中一对争议布样。
+-- 封盒时固化两条链快照与盒内布样清单；封盒后的重新核验只更新状态与核验记录，
+-- 不改动封盒快照（原装盒记录照旧）。
+CREATE TABLE IF NOT EXISTS evidence_box (
+    id                INTEGER PRIMARY KEY,
+    batch_id          INTEGER NOT NULL REFERENCES batch(id) ON DELETE CASCADE,
+    dispute_a_id      INTEGER NOT NULL REFERENCES sample(id) ON DELETE CASCADE,
+    dispute_b_id      INTEGER NOT NULL REFERENCES sample(id) ON DELETE CASCADE,
+    status            TEXT NOT NULL DEFAULT 'sealed',  -- sealed 已封盒 / supplement 待补样
+    sealed_by         TEXT,
+    sealed_at         TEXT NOT NULL DEFAULT (datetime('now')),
+    d65_chain_json    TEXT NOT NULL,   -- 封盒时 D65 链快照（含每步笔号与布样编号）
+    tl84_chain_json   TEXT NOT NULL,   -- 封盒时 TL84 链快照
+    box_samples_json TEXT NOT NULL,    -- 封盒登记的盒内布样 id 有序列表（不变）
+    last_check_at     TEXT,
+    last_check_ok     INTEGER,
+    last_check_reason TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_box_batch ON evidence_box(batch_id);
+
+-- 盒内布样登记（同一块只登记一次；封盒后不随结论变化而改动）。
+CREATE TABLE IF NOT EXISTS evidence_box_sample (
+    box_id    INTEGER NOT NULL REFERENCES evidence_box(id) ON DELETE CASCADE,
+    sample_id INTEGER NOT NULL REFERENCES sample(id) ON DELETE CASCADE,
+    PRIMARY KEY (box_id, sample_id)
+) WITHOUT ROWID;
+
+-- 每次封盒核对 / 封盒后重新核验留痕。
+CREATE TABLE IF NOT EXISTS evidence_check (
+    id              INTEGER PRIMARY KEY,
+    box_id          INTEGER NOT NULL REFERENCES evidence_box(id) ON DELETE CASCADE,
+    ok              INTEGER NOT NULL,
+    reason          TEXT,
+    d65_chain_json  TEXT,
+    tl84_chain_json TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_check_box ON evidence_check(box_id);
 """
 
 

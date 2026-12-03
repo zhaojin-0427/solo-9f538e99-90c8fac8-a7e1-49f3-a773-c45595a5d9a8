@@ -21,12 +21,20 @@ except ImportError:
 class WebTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["DYEHOUSE_DB"] = str(Path(self.tmp.name) / "web.db")
+        self.db_path = Path(self.tmp.name) / "web.db"
+        os.environ["DYEHOUSE_DB"] = str(self.db_path)
+        # 若 app.db 已被其它测试模块提前导入，DB_PATH 常量不会再读环境变量，
+        # 这里显式把默认库指到本用例的临时文件，保证发现顺序无关。
+        from app import db as db_mod
+        self._orig_db_path = db_mod.DB_PATH
+        db_mod.DB_PATH = self.db_path
         from app.app import create_app
         self.app = create_app()
         self.client = self.app.test_client()
 
     def tearDown(self):
+        from app import db as db_mod
+        db_mod.DB_PATH = self._orig_db_path
         self.tmp.cleanup()
 
     def test_full_flow_over_http(self):

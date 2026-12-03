@@ -33,6 +33,177 @@
   {% endif %}
 </div>
 
+<div class="card" id="evidence">
+  <h3>换灯取证盒（D65 ↔ TL84 深浅颠倒）</h3>
+  <p class="muted">
+    客户反馈：同一对布样换灯后看起来深浅颠倒（同色异谱）。本页把本批次全部
+    <strong>有效（active）与已锁定（locked）</strong>比对当作 <strong>D65</strong> 结论；
+    <strong>TL84</strong> 灯下的比对在下方另录。选定争议的两块布样后，系统在两灯下各找一条
+    单向比对链，两链方向必须相反；需装盒的布样取两链节点并集，
+    <strong>同一块只装一次，整盒块数取最少</strong>（子集枚举精确最优）。
+  </p>
+
+  <h4>① 录入 TL84 灯下比对</h4>
+  <form method="post" action="{{ url_for('tl84_add', batch_id=batch.id) }}">
+    <textarea name="tl84_text" style="min-height:96px"
+      placeholder="每行一笔：浅布样&lt;深布样，例如&#10;B&lt;C&#10;C&lt;A  # 表示 TL84 灯下 B 比 A 浅"></textarea>
+    <div style="margin-top:8px"><button type="submit">录入 TL84 比对</button></div>
+  </form>
+  {% if tl84_comps %}
+  <table style="margin-top:10px">
+    <tr><th>笔号</th><th>灯</th><th>方向（浅 → 深）</th><th>备注</th><th>操作</th></tr>
+    {% for t in tl84_comps %}
+    <tr>
+      <td>TL#{{ t.id }}</td>
+      <td><span class="tag tag-tl84">TL84</span></td>
+      <td>{{ t.lighter_code }} → {{ t.darker_code }}</td>
+      <td>{{ t.note or '' }}</td>
+      <td>
+        <form method="post" action="{{ url_for('tl84_delete', batch_id=batch.id, tl84_id=t.id) }}"
+              onsubmit="return confirm('删除 TL84 比对 TL#{{ t.id }}？取证链与已封盒核验将按最新结论处理。')">
+          <button class="secondary" type="submit">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted" style="margin-top:8px">尚未录入 TL84 比对。</p>{% endif %}
+
+  <h4 style="margin-top:20px">② 选择争议布样，查找两条相反链</h4>
+  <form class="dispute-form" method="get" action="{{ url_for('batch_detail', batch_id=batch.id) }}">
+    <select name="da" aria-label="争议布样一">
+      {% for s in samples %}
+      <option value="{{ s.id }}" {% if sel_a == s.id %}selected{% endif %}>{{ s.code }}</option>
+      {% endfor %}
+    </select>
+    <span class="muted">与</span>
+    <select name="db" aria-label="争议布样二">
+      {% for s in samples %}
+      <option value="{{ s.id }}" {% if sel_b == s.id %}selected{% endif %}>{{ s.code }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">查找相反链 · 计算最少装盒</button>
+  </form>
+  {% if plan_error %}<div class="warn">{{ plan_error }}</div>{% endif %}
+
+  {% if box_plan %}
+    {% if box_plan.ok %}
+    <div class="plan-ok">
+      <p><strong>反转成立。</strong>{{ box_plan.summary }}</p>
+      <div class="chain-grid">
+        <div class="chain-box d65">
+          <h4>D65 链（原批次有效 / 锁定比对）</h4>
+          <p class="chain-conclusion">{{ box_plan.d65.proves }}</p>
+          <ol class="chain-steps">
+            {% for st in box_plan.d65.steps %}
+            <li><code>{{ st.from_code }}</code> → <code>{{ st.to_code }}</code>
+              <span class="muted">（{{ st.ref }}）</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+        <div class="chain-box tl84">
+          <h4>TL84 链（另录比对）</h4>
+          <p class="chain-conclusion">{{ box_plan.tl84.proves }}</p>
+          <ol class="chain-steps">
+            {% for st in box_plan.tl84.steps %}
+            <li><code>{{ st.from_code }}</code> → <code>{{ st.to_code }}</code>
+              <span class="muted">（{{ st.ref }}）</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+      <p>
+        <strong>需装盒布样（{{ box_plan.box_count }} 块，已去重、块数最少）：</strong><br>
+        {% for c in box_plan.box_codes %}
+        <span class="box-chip{% if c in box_plan.shared_codes %} shared{% endif %}">{{ c }}{% if c in box_plan.shared_codes %}<span class="shared-mark">两链共用</span>{% endif %}</span>
+        {% endfor %}
+      </p>
+      <p class="muted">两链共用布样：{{ box_plan.shared_codes | join('、') }}。
+        争议两端必同时出现在两条链上；其余共用块可让两链复用同一块布样，装盒只登记一次。</p>
+      <form class="seal-form" method="post" action="{{ url_for('box_seal', batch_id=batch.id) }}">
+        <input type="hidden" name="da" value="{{ sel_a }}">
+        <input type="hidden" name="db" value="{{ sel_b }}">
+        <input type="text" name="sealed_by" placeholder="封盒人" style="max-width:160px">
+        <button type="submit">按最新结论核对并封盒登记</button>
+      </form>
+      <p class="muted" style="margin-bottom:0">封盒时会再按当前最新结论核对一次；核对通过才登记盒内布样并固化两条链快照。</p>
+    </div>
+    {% else %}
+    <div class="warn">
+      <strong>暂不能形成取证盒：</strong>{{ box_plan.reason }}
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="card" id="boxes">
+  <h3>已封盒取证盒（{{ box_views|length }}）</h3>
+  {% for b in box_views %}
+  <div class="box-record{% if b.status == 'supplement' %} supplement{% endif %}" id="box-{{ b.id }}">
+    <div class="box-head">
+      <strong>取证盒 #{{ b.id }}</strong>
+      <span class="tag tag-{{ b.status }}">{{ b.status_label }}</span>
+      <span class="muted">争议：{{ b.a_code }} ⇄ {{ b.b_code }} ｜ 封盒人：{{ b.sealed_by }} ｜ 封盒时间：{{ b.sealed_at }}</span>
+    </div>
+    {% if b.status == 'supplement' %}
+    <div class="warn" style="margin:8px 0">
+      <strong>待补样。</strong>{{ b.last_check_reason }}
+      <br><span class="muted">原装盒记录（盒内布样清单与封盒时两条链快照）照旧保留；补齐或更正结论后，点“重新核验”。</span>
+    </div>
+    {% elif b.last_check_reason %}
+    <p class="muted">最近核验（{{ b.last_check_at }}）：{{ b.last_check_reason }}</p>
+    {% endif %}
+    <p><strong>盒内布样（{{ b.registered_count }} 块，登记后不变）：</strong>
+      {% for c in b.registered_codes %}<span class="box-chip">{{ c }}</span>{% endfor %}
+    </p>
+    <details {% if b.status == 'supplement' %}open{% endif %}>
+      <summary>封盒时固化的两条链（原始记录，不随后续结论改动）</summary>
+      <div class="chain-grid">
+        <div class="chain-box d65">
+          <h4>D65</h4>
+          <p class="chain-conclusion">{{ b.d65.proves }}</p>
+          <ol class="chain-steps">
+            {% for st in b.d65.steps %}
+            <li><code>{{ st.from_code }}</code> → <code>{{ st.to_code }}</code> <span class="muted">（{{ st.ref }}）</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+        <div class="chain-box tl84">
+          <h4>TL84</h4>
+          <p class="chain-conclusion">{{ b.tl84.proves }}</p>
+          <ol class="chain-steps">
+            {% for st in b.tl84.steps %}
+            <li><code>{{ st.from_code }}</code> → <code>{{ st.to_code }}</code> <span class="muted">（{{ st.ref }}）</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </details>
+    <form method="post" action="{{ url_for('box_recheck', batch_id=batch.id, box_id=b.id) }}">
+      <button class="secondary" type="submit">只用盒内布样重新核验</button>
+    </form>
+    <form method="post" action="{{ url_for('box_delete', batch_id=batch.id, box_id=b.id) }}"
+          onsubmit="return confirm('确认删除取证盒 #{{ b.id }} 及其核验记录？')">
+      <button class="secondary" type="submit">删除盒记录</button>
+    </form>
+    {% if b.checks %}
+    <details><summary>核验留痕（最近 {{ b.checks|length }} 次）</summary>
+      <table style="margin-top:6px">
+        <tr><th>时间</th><th>结果</th><th>说明</th></tr>
+        {% for ck in b.checks %}
+        <tr><td>{{ ck.created_at }}</td>
+          <td>{% if ck.ok %}<span class="tag tag-active">通过</span>{% else %}<span class="tag tag-supplement">待补样</span>{% endif %}</td>
+          <td>{{ ck.reason }}</td></tr>
+        {% endfor %}
+      </table>
+    </details>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">还没有封盒的取证盒。在上方录入 TL84 比对、选定争议布样，确认两条相反链与最少装盒后封盒。</p>
+  {% endfor %}
+</div>
+
 <div class="card">
   <h3>重比清单（笔数最少，{{ listed|length }} 笔）</h3>
   {% if listed %}

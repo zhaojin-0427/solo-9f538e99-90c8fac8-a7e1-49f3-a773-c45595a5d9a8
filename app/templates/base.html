@@ -20,11 +20,13 @@
     th { background:#efe8db; }
     .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; }
     .tag-active { background:#e3efe2; }
+    .tag-sealed { background:#e3efe2; }
     .tag-listed { background:#fdf0d2; }
     .tag-claimed { background:#e2e9f6; }
     .tag-locked { background:#f3e0e0; }
     .flash { padding:10px 14px; border-radius:8px; margin-bottom:12px; }
     .flash-ok { background:#e3efe2; } .flash-err { background:#f7dada; }
+    .flash-warn { background:#fdf0d2; border:1px solid #e3c58a; }
     .warn { background:#fbe6e6; border:1px solid #d8a3a3; border-radius:10px;
             padding:14px 16px; margin-bottom:18px; }
     .order { font-size:18px; letter-spacing:2px; }
@@ -38,6 +40,34 @@
     button.secondary { background:#8a7d6c; }
     .muted { color:#8a7d6c; font-size:13px; }
     code { background:#efe8db; padding:1px 5px; border-radius:4px; }
+    .tag-tl84 { background:#e6e0f5; color:#4a3d80; }
+    .tag-supplement { background:#f6d9b8; color:#8a4b12; }
+    .dispute-form { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 12px; }
+    .dispute-form select { width:auto; min-width:130px; padding:7px 9px; border:1px solid var(--line);
+             border-radius:6px; font:inherit; background:#fff; }
+    .chain-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0; }
+    .chain-box { border:1px solid var(--line); border-radius:8px; padding:10px 14px; background:#fbf8f1; }
+    .chain-box.d65 { border-left:4px solid #7a4e2d; }
+    .chain-box.tl84 { border-left:4px solid #5b4b8a; }
+    .chain-box h4 { margin:2px 0 6px; }
+    .chain-steps { margin:6px 0; padding-left:22px; }
+    .chain-steps li { margin:4px 0; }
+    .chain-conclusion { font-weight:600; margin:4px 0; }
+    .box-chip { display:inline-block; background:#efe8db; border:1px solid var(--line);
+             border-radius:999px; padding:2px 10px; margin:2px 4px 2px 0; font-size:13px; }
+    .box-chip.shared { background:#e3efe2; border-color:#9cbf97; }
+    .shared-mark { display:inline-block; margin-left:6px; font-size:11px; color:#3c6b35;
+             background:#d6e8d2; border-radius:999px; padding:0 6px; }
+    .plan-ok { border:1px solid #9cbf97; background:#f2f8f0; border-radius:10px;
+             padding:12px 16px; margin-top:10px; }
+    .box-record { border:1px solid var(--line); border-radius:10px; padding:12px 16px;
+             margin:12px 0; background:#fdfcf8; }
+    .box-record.supplement { border-color:#d8a3a3; background:#fdf3f3; }
+    .box-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+    .seal-form { margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .box-record form { margin-top:6px; margin-right:8px; }
+    details summary { cursor:pointer; color:var(--accent); margin:6px 0; }
+    @media (max-width:720px) { .chain-grid { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
@@ -45,7 +75,7 @@
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in messages %}
-      <div class="flash flash-{{ 'ok' if cat == 'ok' else 'err' }}">{{ msg }}</div>
+      <div class="flash flash-{{ 'ok' if cat == 'ok' else ('warn' if cat == 'warn' else 'err') }}">{{ msg }}</div>
     {% endfor %}
   {% endwith %}
   {% block body %}{% endblock %}
