@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>新建批次（至多 14 块布样）</h2>
+  <form method="post" action="{{ url_for('new_batch') }}">
+    <p><label>批次名称 <input type="text" name="name" placeholder="例如 2026 秋·藏青同色系"></label></p>
+    <p><label>布样编号（逗号、顿号或中文逗号分隔，至多 14 个）
+      <input type="text" name="codes" placeholder="S1,S2,S3,S4"></label></p>
+    <p><label>灯箱深浅比对（每行一笔：<code>浅布样&lt;深布样</code>，同一对可写多行；<code>#</code> 后为备注）
+      <textarea name="comparisons" placeholder="S1&lt;S2&#10;S2&lt;S3&#10;S3&lt;S1  # 这一笔与前面成环，会进重比清单"></textarea></label></p>
+    <button type="submit">建档并生成重比清单</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>已有批次</h2>
+  {% if batches %}
+  <table>
+    <tr><th>ID</th><th>名称</th><th>布样数</th><th>比对笔数</th><th>状态</th><th></th></tr>
+    {% for b in batches %}
+    <tr>
+      <td>{{ b.id }}</td><td>{{ b.name }}</td>
+      <td>{{ b.n_samples }}</td><td>{{ b.n_comps }}</td>
+      <td>{% if b.blocked %}<span class="tag tag-locked">成环停单</span>
+          {% else %}<span class="tag tag-active">正常</span>{% endif %}</td>
+      <td><a href="{{ url_for('batch_detail', batch_id=b.id) }}">进入</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">还没有批次。</p>{% endif %}
+</div>
+{% endblock %}

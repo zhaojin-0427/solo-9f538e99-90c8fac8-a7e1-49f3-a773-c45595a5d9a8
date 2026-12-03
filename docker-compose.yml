@@ -1,0 +1,12 @@
+services:
+  dyehouse:
+    build: .
+    container_name: dyehouse
+    ports:
+      - "8000:8000"
+    volumes:
+      - dyehouse-data:/data
+    restart: unless-stopped
+
+volumes:
+  dyehouse-data:

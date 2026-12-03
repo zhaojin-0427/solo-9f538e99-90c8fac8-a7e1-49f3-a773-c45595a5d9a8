@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ batch.name }}{% endblock %}
+{% block body %}
+<h2>批次 #{{ batch.id }}：{{ batch.name }}</h2>
+
+{% if batch.blocked and cycle %}
+<div class="warn">
+  <strong>锁定结论成环，已停发新单。</strong><br>
+  一圈冲突（首尾闭合，均为锁定笔）：
+  <div class="order">
+    {% for code in cycle %}{{ code }}
+      {% if not loop.last %}<span class="muted">比…浅 →</span>{% endif %}
+    {% endfor %}
+    <span class="muted">→ 回到 {{ cycle[0] }}</span>
+  </div>
+  <p>在办（已领走）的记录仍可回填；解锁环上任一锁定笔后即可恢复发单。</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>从浅到深排序</h3>
+  {% if ordering is none %}
+    <p class="muted">当前有效结论含环（待重比/在办笔已排除后仍有环，一般是锁定冲突），暂无法给出线性排序。</p>
+  {% else %}
+    <p class="order">
+      {% for code in ordering %}{{ code }}{% if not loop.last %}
+        <span class="muted">→</span>{% endif %}{% endfor %}
+    </p>
+    <p class="muted">分层（同层之间没有已知道路，相对顺序未定）：
+      {% for grp in layers %}<span class="layer">{{ grp | join('＝') }}</span>{% endfor %}
+    </p>
+    <p class="muted">说明：待领单（listed）与在办（claimed）的比对暂不参与排序，回填锁定后自动纳入。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>重比清单（笔数最少，{{ listed|length }} 笔）</h3>
+  {% if listed %}
+  <table>
+    <tr><th>笔号</th><th>当前记录方向</th><th>状态</th><th>领单</th></tr>
+    {% for c in listed %}
+    <tr>
+      <td>#{{ c.id }}</td>
+      <td>{{ c.lighter_code }} 比 {{ c.darker_code }} 浅</td>
+      <td><span class="tag tag-listed">{{ state_labels[c.state] }}</span></td>
+      <td>
+        {% if batch.blocked %}<span class="muted">停单中，不可领</span>{% else %}
+        <form method="post" action="{{ url_for('claim', batch_id=batch.id, comparison_id=c.id) }}"
+              style="display:flex;gap:6px">
+          <input type="text" name="worker" placeholder="领单人" style="max-width:140px">
+          <button type="submit">领单</button>
+        </form>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">清单为空：现有结论无矛盾，或所有矛盾笔都已领走/锁定。</p>{% endif %}
+</div>
+
+<div class="card">
+  <h3>在办（已领走，不能再领；可回填）</h3>
+  {% if claimed %}
+  <table>
+    <tr><th>笔号</th><th>记录方向</th><th>领单人</th><th>回填结论</th><th>备注</th><th></th></tr>
+    {% for c in claimed %}
+    <tr>
+      <td>#{{ c.id }}</td>
+      <td>{{ c.lighter_code }} 比 {{ c.darker_code }} 浅</td>
+      <td>{{ c.worker }}</td>
+      <td colspan="3">
+        <form method="post" action="{{ url_for('backfill', batch_id=batch.id, comparison_id=c.id) }}"
+              style="display:flex;gap:6px;flex-wrap:wrap">
+          <select name="result">
+            <option value="light">{{ c.lighter_code }} 确实更浅（方向不变）</option>
+            <option value="dark">{{ c.darker_code }} 更浅（方向翻转）</option>
+          </select>
+          <input type="text" name="note" placeholder="回填备注" style="max-width:180px">
+          <button type="submit">回填并锁定</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">没有在办记录。</p>{% endif %}
+</div>
+
+<div class="card">
+  <h3>全部比对（{{ comps|length }} 笔）</h3>
+  <table>
+    <tr><th>笔号</th><th>方向（浅 → 深）</th><th>状态</th><th>领单人/回填</th><th>备注</th><th>操作</th></tr>
+    {% for c in comps %}
+    <tr>
+      <td>#{{ c.id }}</td>
+      <td>{{ c.lighter_code }} → {{ c.darker_code }}</td>
+      <td><span class="tag tag-{{ c.state }}">{{ state_labels[c.state] }}</span></td>
+      <td>{{ c.worker or '' }}
+        {% if c.result %}<br><span class="muted">{{ '方向不变' if c.result == 'light' else '方向翻转' }}</span>{% endif %}
+      </td>
+      <td>{{ c.note or '' }}</td>
+      <td>
+        {% if c.state == 'locked' %}
+        <form method="post" action="{{ url_for('unlock', batch_id=batch.id, comparison_id=c.id) }}">
+          <button class="secondary" type="submit">解锁</button>
+        </form>{% else %}<span class="muted">—</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="{{ url_for('recompute', batch_id=batch.id) }}" style="margin-top:12px">
+    <button class="secondary" type="submit">手动重算清单</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>操作流水</h3>
+  <table>
+    <tr><th>时间</th><th>动作</th><th>内容</th></tr>
+    {% for e in events %}
+    <tr><td>{{ e.created_at }}</td><td>{{ e.action }}</td><td>{{ e.detail }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">暂无</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

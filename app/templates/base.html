@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}染坊排色阶{% endblock %}</title>
+  <style>
+    :root { --line:#d8d2c4; --ink:#2f2a22; --accent:#7a4e2d; --bg:#f7f3ea; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
+           background:var(--bg); color:var(--ink); }
+    header { background:var(--accent); color:#fff; padding:14px 24px; }
+    header a { color:#fff; text-decoration:none; }
+    main { max-width:1080px; margin:0 auto; padding:20px; }
+    h1,h2,h3 { color:var(--accent); }
+    .card { background:#fff; border:1px solid var(--line); border-radius:10px;
+            padding:16px 18px; margin-bottom:18px; }
+    table { border-collapse:collapse; width:100%; font-size:14px; }
+    th,td { border:1px solid var(--line); padding:7px 9px; text-align:left; }
+    th { background:#efe8db; }
+    .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; }
+    .tag-active { background:#e3efe2; }
+    .tag-listed { background:#fdf0d2; }
+    .tag-claimed { background:#e2e9f6; }
+    .tag-locked { background:#f3e0e0; }
+    .flash { padding:10px 14px; border-radius:8px; margin-bottom:12px; }
+    .flash-ok { background:#e3efe2; } .flash-err { background:#f7dada; }
+    .warn { background:#fbe6e6; border:1px solid #d8a3a3; border-radius:10px;
+            padding:14px 16px; margin-bottom:18px; }
+    .order { font-size:18px; letter-spacing:2px; }
+    .layer { display:inline-block; background:#fff; border:1px solid var(--line);
+             border-radius:8px; padding:4px 10px; margin:3px; }
+    input[type=text],textarea { width:100%; padding:8px 10px; border:1px solid var(--line);
+             border-radius:6px; font:inherit; }
+    textarea { min-height:120px; }
+    button { background:var(--accent); color:#fff; border:0; border-radius:6px;
+             padding:7px 14px; cursor:pointer; font:inherit; }
+    button.secondary { background:#8a7d6c; }
+    .muted { color:#8a7d6c; font-size:13px; }
+    code { background:#efe8db; padding:1px 5px; border-radius:4px; }
+  </style>
+</head>
+<body>
+<header><a href="{{ url_for('index') }}"><strong>染坊排色阶工作台</strong></a></header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="flash flash-{{ 'ok' if cat == 'ok' else 'err' }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>
